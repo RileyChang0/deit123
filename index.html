@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>飲食紀錄 App (客製版)</title>
+    <style>
+        :root {
+            --primary: #10b981; /* 綠色 */
+            --secondary: #3b82f6; /* 藍色 */
+            --warning: #f59e0b; /* 橘色 */
+            --danger: #ef4444; /* 紅色 */
+            --fiber: #8b5cf6; /* 紫色 (給纖維用) */
+            --dark: #1f2937;
+            --light: #f3f4f6;
+            --card-bg: #ffffff;
+        }
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: var(--light); margin: 0; padding: 15px; color: var(--dark); padding-bottom: 80px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        
+        .card { background: var(--card-bg); padding: 15px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 15px; }
+        h3 { margin-top: 0; font-size: 1.1rem; border-left: 4px solid var(--primary); padding-left: 8px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .input-group { display: flex; gap: 8px; margin-bottom: 10px; }
+        .form-control { flex: 1; }
+        /* 輸入框樣式 */
+        input { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; text-align: center; }
+        label { font-size: 0.8rem; color: #666; display: block; margin-bottom: 2px; text-align: center; }
+        
+        button { width: 100%; background-color: var(--primary); color: white; border: none; padding: 12px; border-radius: 8px; font-size: 1rem; font-weight: bold; margin-top: 5px; cursor: pointer; }
+        button.del-btn { background: var(--danger); width: auto; padding: 5px 10px; font-size: 0.8rem; }
+        button.reset-btn { background: #6b7280; margin-top: 20px; }
+        
+        /* 隱藏/顯示設定的按鈕 */
+        .toggle-btn { background: none; color: #999; padding: 0; width: auto; font-size: 0.9rem; margin: 0; }
+
+        /* 食物列表 */
+        .food-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+        .food-info { font-size: 0.95rem; font-weight: bold; }
+        .food-sub { font-size: 0.8rem; color: #666; margin-top: 2px; }
+
+        /* 進度條 */
+        .progress-row { margin-bottom: 12px; }
+        .progress-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 3px; }
+        .progress-bg { background: #e5e7eb; height: 8px; border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; transition: width 0.3s; }
+
+        /* 快速按鈕 */
+        .quick-tags { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 5px; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+        .tag { background: #e0f2fe; color: #0369a1; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; display: inline-block; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h3>
+            🎯 每日目標 
+            <button class="toggle-btn" onclick="toggleSettings()">⚙️ 設定</button>
+        </h3>
+        
+        <div id="settings-area" style="display:none; margin-bottom:15px; background:#f9fafb; padding:10px; border-radius:8px;">
+            <div class="input-group">
+                <div class="form-control">
+                    <label>熱量</label>
+                    <input type="number" id="targetCal" onchange="saveSettings()">
+                </div>
+                <div class="form-control">
+                    <label>蛋白質</label>
+                    <input type="number" id="targetPro" onchange="saveSettings()">
+                </div>
+            </div>
+            <div class="input-group">
+                <div class="form-control">
+                    <label>脂肪</label>
+                    <input type="number" id="targetFat" onchange="saveSettings()">
+                </div>
+                <div class="form-control">
+                    <label>碳水</label>
+                    <input type="number" id="targetCarb" onchange="saveSettings()">
+                </div>
+                 <div class="form-control">
+                    <label>纖維</label>
+                    <input type="number" id="targetFib" onchange="saveSettings()">
+                </div>
+            </div>
+        </div>
+
+        <div class="progress-row">
+            <div class="progress-label"><span>🔥 熱量 (kcal)</span><span id="val-cal">0/0</span></div>
+            <div class="progress-bg"><div id="bar-cal" class="progress-fill" style="background:var(--dark); width:0%"></div></div>
+        </div>
+        <div class="progress-row">
+            <div class="progress-label"><span>🥩 蛋白質 (g)</span><span id="val-pro">0/0</span></div>
+            <div class="progress-bg"><div id="bar-pro" class="progress-fill" style="background:var(--secondary); width:0%"></div></div>
+        </div>
+        <div class="progress-row">
+            <div class="progress-label"><span>🥑 脂肪 (g)</span><span id="val-fat">0/0</span></div>
+            <div class="progress-bg"><div id="bar-fat" class="progress-fill" style="background:var(--warning); width:0%"></div></div>
+        </div>
+        <div class="progress-row">
+            <div class="progress-label"><span>🍚 碳水 (g)</span><span id="val-carb">0/0</span></div>
+            <div class="progress-bg"><div id="bar-carb" class="progress-fill" style="background:#0ea5e9; width:0%"></div></div>
+        </div>
+        <div class="progress-row">
+            <div class="progress-label"><span>🥦 纖維 (g)</span><span id="val-fib">0/0</span></div>
+            <div class="progress-bg"><div id="bar-fib" class="progress-fill" style="background:var(--fiber); width:0%"></div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>📝 新增食物</h3>
+        <div class="quick-tags">
+            <span class="tag" onclick="quickAdd('雞胸肉(100g)',165,31,3.6,0,0)">🐔 雞胸肉</span>
+            <span class="tag" onclick="quickAdd('水煮蛋',70,6,5,0,0)">🥚 蛋</span>
+            <span class="tag" onclick="quickAdd('白飯(碗)',280,6,0,60,1)">🍚 白飯</span>
+            <span class="tag" onclick="quickAdd('燙青菜',40,2,0,8,3)">🥬 燙青菜</span>
+            <span class="tag" onclick="quickAdd('蘋果',60,0,0,15,3)">🍎 蘋果</span>
+            <span class="tag" onclick="quickAdd('乳清',120,25,1,2,0)">🥤 乳清</span>
+        </div>
+
+        <div style="margin-top:15px;">
+            <input type="text" id="fName" placeholder="食物名稱 (例如: 三明治)" style="margin-bottom:8px; text-align:left;">
+            
+            <div class="input-group">
+                <input type="number" id="fCal" placeholder="熱量">
+                <input type="number" id="fPro" placeholder="蛋白">
+                <input type="number" id="fFat" placeholder="脂肪">
+            </div>
+            <div class="input-group">
+                <input type="number" id="fCarb" placeholder="碳水">
+                <input type="number" id="fFib" placeholder="纖維">
+                <button onclick="addFood()" style="margin:0; width:auto; flex:1;">+ 加入</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>🍽️ 今日紀錄</h3>
+        <div id="food-list"></div>
+        <button class="reset-btn" onclick="clearNewDay()">🌞 開始新的一天 (清空紀錄)</button>
+    </div>
+</div>
+
+<script>
+    let foods = [];
+    
+    // 預設目標數值 (你的指定數據)
+    let targets = { 
+        cal: 1900, 
+        pro: 100, 
+        fat: 50, 
+        carb: 230, 
+        fib: 25 
+    };
+
+    // 初始化
+    window.onload = function() {
+        loadData();
+        render();
+    };
+
+    function toggleSettings() {
+        const area = document.getElementById('settings-area');
+        area.style.display = area.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function saveSettings() {
+        targets = {
+            cal: Number(document.getElementById('targetCal').value),
+            pro: Number(document.getElementById('targetPro').value),
+            fat: Number(document.getElementById('targetFat').value),
+            carb: Number(document.getElementById('targetCarb').value),
+            fib: Number(document.getElementById('targetFib').value)
+        };
+        localStorage.setItem('dietTargetsV2', JSON.stringify(targets));
+        render();
+    }
+
+    function loadData() {
+        // 讀取目標 (如果有儲存過就用儲存的，沒有就用預設的)
+        const savedTargets = localStorage.getItem('dietTargetsV2');
+        if(savedTargets) {
+            targets = JSON.parse(savedTargets);
+        }
+        // 填入輸入框
+        document.getElementById('targetCal').value = targets.cal;
+        document.getElementById('targetPro').value = targets.pro;
+        document.getElementById('targetFat').value = targets.fat;
+        document.getElementById('targetCarb').value = targets.carb;
+        document.getElementById('targetFib').value = targets.fib;
+
+        // 讀取食物紀錄
+        const savedFoods = localStorage.getItem('dietFoodsV2');
+        if(savedFoods) foods = JSON.parse(savedFoods);
+    }
+
+    function addFood() {
+        const name = document.getElementById('fName').value || '未命名食物';
+        const cal = Number(document.getElementById('fCal').value) || 0;
+        const pro = Number(document.getElementById('fPro').value) || 0;
+        const fat = Number(document.getElementById('fFat').value) || 0;
+        const carb = Number(document.getElementById('fCarb').value) || 0;
+        const fib = Number(document.getElementById('fFib').value) || 0;
+
+        foods.push({ id: Date.now(), name, cal, pro, fat, carb, fib });
+        saveFoods();
+        
+        // 清空輸入
+        document.getElementById('fName').value = '';
+        document.getElementById('fCal').value = '';
+        document.getElementById('fPro').value = '';
+        document.getElementById('fFat').value = '';
+        document.getElementById('fCarb').value = '';
+        document.getElementById('fFib').value = '';
+        render();
+    }
+
+    function quickAdd(n, c, p, f, cb, fb) {
+        foods.push({ id: Date.now(), name:n, cal:c, pro:p, fat:f, carb:cb, fib:fb });
+        saveFoods();
+        render();
+    }
+
+    function deleteFood(id) {
+        foods = foods.filter(f => f.id !== id);
+        saveFoods();
+        render();
+    }
+
+    function clearNewDay() {
+        if(confirm('確定要清空今日紀錄，開始新的一天嗎？')) {
+            foods = [];
+            saveFoods();
+            render();
+        }
+    }
+
+    function saveFoods() {
+        localStorage.setItem('dietFoodsV2', JSON.stringify(foods));
+    }
+
+    function render() {
+        // 統計加總
+        let total = { cal:0, pro:0, fat:0, carb:0, fib:0 };
+        let listHtml = '';
+        
+        // 倒序排列 (新的在上面)
+        [...foods].reverse().forEach(f => {
+            total.cal += f.cal; 
+            total.pro += f.pro; 
+            total.fat += f.fat; 
+            total.carb += f.carb;
+            total.fib += (f.fib || 0); // 確保舊資料沒有纖維欄位時不會出錯
+
+            listHtml += `
+                <div class="food-item">
+                    <div>
+                        <div class="food-info">${f.name}</div>
+                        <div class="food-sub">
+                            🔥${f.cal} | P${f.pro} F${f.fat} C${f.carb} 🥦${f.fib||0}
+                        </div>
+                    </div>
+                    <button class="del-btn" onclick="deleteFood(${f.id})">刪除</button>
+                </div>
+            `;
+        });
+        document.getElementById('food-list').innerHTML = listHtml || '<div style="text-align:center; color:#999; padding:20px;">今天還沒吃東西喔！</div>';
+
+        // 更新進度條
+        updateBar('bar-cal', 'val-cal', total.cal, targets.cal);
+        updateBar('bar-pro', 'val-pro', total.pro, targets.pro);
+        updateBar('bar-fat', 'val-fat', total.fat, targets.fat);
+        updateBar('bar-carb', 'val-carb', total.carb, targets.carb);
+        updateBar('bar-fib', 'val-fib', total.fib, targets.fib);
+    }
+
+    function updateBar(barId, txtId, val, max) {
+        // 計算百分比，最高 100%
+        const pct = max > 0 ? Math.min((val / max) * 100, 100) : 0;
+        const bar = document.getElementById(barId);
+        
+        bar.style.width = pct + '%';
+        document.getElementById(txtId).innerText = `${Math.round(val)} / ${max}`;
+        
+        // 超標變紅色
+        if(val > max) {
+            bar.style.backgroundColor = '#ef4444'; // 紅色警告
+        } else {
+            // 恢復原本顏色 (根據 id 判斷)
+            if(barId === 'bar-cal') bar.style.backgroundColor = 'var(--dark)';
+            if(barId === 'bar-pro') bar.style.backgroundColor = 'var(--secondary)';
+            if(barId === 'bar-fat') bar.style.backgroundColor = 'var(--warning)';
+            if(barId === 'bar-carb') bar.style.backgroundColor = '#0ea5e9';
+            if(barId === 'bar-fib') bar.style.backgroundColor = 'var(--fiber)';
+        }
+    }
+</script>
+</body>
+</html>
